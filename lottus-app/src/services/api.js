@@ -7,10 +7,50 @@ export const isAuthenticated = () => !!getToken();
 
 const authHeader = () => ({ Authorization: `Bearer ${getToken()}` });
 
+// Comprime imagem no navegador para WebP (max 1400px, 82% qualidade) antes de subir pro OCI Bucket
+async function compressImageToWebp(file) {
+  if (!file || !file.type?.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 1400;
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim) {
+      if (width >= height) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob) return file;
+    const baseName = (file.name || 'foto').replace(/\.[^.]+$/, '');
+    return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+  } catch {
+    return file;
+  }
+}
+
 // UPLOAD DE IMAGEM
 export const uploadImage = async (file) => {
+  const optimizedFile = await compressImageToWebp(file);
   const formData = new FormData();
-  formData.append('image', file);
+  formData.append('image', optimizedFile);
   const res = await fetch(`${BASE_URL}/upload`, {
     method: 'POST',
     headers: authHeader(), // SEM Content-Type — o browser define boundary do multipart
@@ -18,7 +58,7 @@ export const uploadImage = async (file) => {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Erro no upload');
-  return data.url; // ex: /uploads/1234567-img.jpg
+  return data.url; // URL direta do OCI Object Storage Bucket (lottus-fotos)
 };
 
 // AUTH

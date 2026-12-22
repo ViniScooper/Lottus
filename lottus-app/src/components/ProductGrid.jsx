@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { CartContext } from '../context/CartContext';
+import { ConfigContext } from '../context/ConfigContext';
 import './ProductGrid.css';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -33,6 +34,7 @@ const ProductGrid = () => {
   const [reviewSuccess, setReviewSuccess] = useState('');
 
   const { addToCart } = useContext(CartContext);
+  const { config, loadingConfig } = useContext(ConfigContext);
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -40,25 +42,19 @@ const ProductGrid = () => {
     const timer = setTimeout(() => setShowColdStartInfo(true), 3500);
 
     try {
-      // 1. Busca configurações e coleções simultaneamente
-      const [cfgRes, collsRes] = await Promise.all([
-        fetch(`${API}/config?t=${Date.now()}`),
-        fetch(`${API}/collections?t=${Date.now()}`)
-      ]);
-      
-      const cfg = await cfgRes.json();
+      const collsRes = await fetch(`${API}/collections`);
       const colls = await collsRes.json();
-      
+
       // Filtrar apenas coleções que possuem produtos
       const activeColls = (Array.isArray(colls) ? colls : []).filter(c => c._count?.products > 0);
       setCollections(activeColls);
 
-      // 2. Determina qual coleção/filtro mostrar primeiro
+      // Determina qual coleção/filtro mostrar primeiro usando ConfigContext (sem chamar /config de novo)
       let initialCollId = 'featured';
-      if (cfg.featured_collection_id) {
-        initialCollId = cfg.featured_collection_id;
+      if (config?.featured_collection_id) {
+        initialCollId = config.featured_collection_id;
       }
-      
+
       setActiveCollectionId(initialCollId);
       await loadCollectionProducts(initialCollId);
 
@@ -73,11 +69,11 @@ const ProductGrid = () => {
   const loadCollectionProducts = async (collId) => {
     try {
       if (collId === 'featured') {
-        const res = await fetch(`${API}/products?featured=true&t=${Date.now()}`);
+        const res = await fetch(`${API}/products?featured=true`);
         const data = await res.json();
         setProducts(data);
       } else {
-        const res = await fetch(`${API}/collections/${collId}?t=${Date.now()}`);
+        const res = await fetch(`${API}/collections/${collId}`);
         const data = await res.json();
         setProducts(data.products || []);
       }
@@ -92,8 +88,10 @@ const ProductGrid = () => {
   };
 
   useEffect(() => {
-    fetchProducts();
-  }, []);
+    if (!loadingConfig) {
+      fetchProducts();
+    }
+  }, [loadingConfig, config?.featured_collection_id]);
 
   const openModal = (product) => {
     setCurrentImageIndex(0);
