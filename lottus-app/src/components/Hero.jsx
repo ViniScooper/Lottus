@@ -21,15 +21,10 @@ const Hero = () => {
     setImgLoaded(false);
   }, [heroImage]);
 
-  const fadeStyle = {
-    opacity: loadingConfig ? 0 : 1,
-    transition: 'opacity 0.4s ease'
-  };
-
   return (
-    <section id="home" className="hero" style={fadeStyle}>
+    <section id="home" className="hero">
       <div className="container hero-container">
-        <div className="hero-content" data-aos="fade-right">
+        <div className="hero-content">
           <span className="hero-subtitle">{subtitle}</span>
           <h2 className="hero-title">{title}</h2>
           <p className="hero-description">
@@ -40,7 +35,7 @@ const Hero = () => {
             <a href="#contact" className="btn btn-outline">Falar Conosco</a>
           </div>
         </div>
-        <div className="hero-image" data-aos="fade-left">
+        <div className="hero-image">
           <div
             className="image-wrapper"
             style={{
@@ -53,6 +48,8 @@ const Hero = () => {
                 key={heroImage}
                 src={heroImage}
                 alt="Lottus Crochet Bag"
+                fetchPriority="high"
+                decoding="async"
                 onLoad={() => setImgLoaded(true)}
                 onError={(e) => {
                   if (e.currentTarget.src.indexOf(FALLBACK_HERO_IMAGE) === -1) {
@@ -62,7 +59,7 @@ const Hero = () => {
                 }}
                 style={{
                   opacity: imgLoaded ? 1 : 0,
-                  transition: 'opacity 0.35s ease',
+                  transition: 'opacity 0.3s ease',
                 }}
               />
             )}

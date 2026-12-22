@@ -50,8 +50,8 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Serve as imagens de upload como arquivos estáticos (necessário no Render)
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Serve as imagens de upload com cache longo (nomes têm timestamp único)
+app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
 // ============================================================
 // UPLOAD DE IMAGENS
@@ -513,12 +513,23 @@ app.delete('/posts/:id', authMiddleware, async (req, res) => {
 // ROTAS — Configurações do Site
 // ============================================================
 
+let configCache = null;
+let configCacheAt = 0;
+const CONFIG_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
+
 app.get('/config', async (req, res) => {
   try {
+    if (configCache && (Date.now() - configCacheAt) < CONFIG_CACHE_TTL_MS) {
+      res.set('Cache-Control', 'public, max-age=60');
+      return res.status(200).json(configCache);
+    }
     const configs = await prisma.siteConfig.findMany();
     // Retorna como objeto chave->valor para facilitar no frontend
     const result = {};
     configs.forEach(c => { result[c.key] = c.value; });
+    configCache = result;
+    configCacheAt = Date.now();
+    res.set('Cache-Control', 'public, max-age=60');
     return res.status(200).json(result);
   } catch (error) {
     return res.status(500).json({ error: error.message });
@@ -537,6 +548,8 @@ app.put('/config', authMiddleware, async (req, res) => {
       })
     );
     await Promise.all(promises);
+    configCache = null;
+    configCacheAt = 0;
     return res.status(200).json({ message: 'Configurações salvas com sucesso.' });
   } catch (error) {
     return res.status(500).json({ error: error.message });

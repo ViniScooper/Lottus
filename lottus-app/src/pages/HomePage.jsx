@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import Header from '../components/Header';
 import Hero from '../components/Hero';
 import ProductGrid from '../components/ProductGrid';
@@ -6,7 +6,7 @@ import Contact from '../components/Contact';
 import Footer from '../components/Footer';
 import '../App.css';
 import './HomePage.css'; // Add este para estilos locais
-import { getConfig } from '../services/api';
+import { ConfigContext } from '../context/ConfigContext';
 
 const faqsDefault = [
   {
@@ -44,23 +44,25 @@ const FAQItem = ({ faq }) => {
 };
 
 const HomePage = () => {
-  const [faqs, setFaqs] = useState(faqsDefault);
+  const { config } = useContext(ConfigContext);
 
   useEffect(() => {
     document.title = "Lottus Crochê";
-    getConfig().then((data) => {
-      if (data && data.faqs) {
-        try {
-          const parsed = JSON.parse(data.faqs);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setFaqs(parsed);
-          }
-        } catch (e) {
-          console.error("Erro ao parsear as FAQs:", e);
-        }
-      }
-    });
   }, []);
+
+  const faqs = useMemo(() => {
+    if (config && config.faqs) {
+      try {
+        const parsed = JSON.parse(config.faqs);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      } catch (e) {
+        console.error("Erro ao parsear as FAQs:", e);
+      }
+    }
+    return faqsDefault;
+  }, [config]);
 
   return (
     <>
