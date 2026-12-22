@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import { ConfigContext } from '../context/ConfigContext';
 import './Hero.css';
 
@@ -7,6 +7,7 @@ const FALLBACK_HERO_IMAGE = '/images/crochet_bag_1773664603233.png';
 const Hero = () => {
   const { config, loadingConfig } = useContext(ConfigContext);
   const [imgLoaded, setImgLoaded] = useState(false);
+  const imgRef = useRef(null);
 
   const title = config?.hero_title || 'A elegância do crochê em cada detalhe.';
   const subtitle = config?.hero_subtitle || 'CROCHÊ COM CARINHA DE BRASILIDADE';
@@ -18,7 +19,10 @@ const Hero = () => {
     : (config?.hero_image || FALLBACK_HERO_IMAGE);
 
   useEffect(() => {
-    setImgLoaded(false);
+    // Se a imagem já veio instantaneamente do cache do navegador, marca como carregada na hora
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setImgLoaded(true);
+    }
   }, [heroImage]);
 
   return (
@@ -45,6 +49,7 @@ const Hero = () => {
           >
             {heroImage && (
               <img
+                ref={imgRef}
                 key={heroImage}
                 src={heroImage}
                 alt="Lottus Crochet Bag"
@@ -59,7 +64,7 @@ const Hero = () => {
                 }}
                 style={{
                   opacity: imgLoaded ? 1 : 0,
-                  transition: 'opacity 0.3s ease',
+                  transition: 'opacity 0.25s ease',
                 }}
               />
             )}
